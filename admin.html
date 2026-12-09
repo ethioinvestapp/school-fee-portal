@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HR &amp; Finance Fee Verification Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 antialiased">
+
+  <!-- Top Bar -->
+  <header class="bg-slate-950 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-extrabold text-sm">
+          HR
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-none">School Fee Verification Dashboard</h1>
+          <span class="text-[11px] text-slate-400">HR &amp; Finance Online Control Panel</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="exportToCSV()"
+          class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition">
+          Export Excel (CSV)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-bold uppercase text-slate-400">Total Submissions</span>
+        <p id="statTotal" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-bold uppercase text-amber-500">Pending Review</span>
+        <p id="statPending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-bold uppercase text-emerald-500">Verified Payments</span>
+        <p id="statVerified" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+      </div>
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <span class="text-xs font-bold uppercase text-indigo-500">Verified Amount (ETB)</span>
+        <p id="statAmount" class="text-2xl font-extrabold text-indigo-600 mt-1">0 ETB</p>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6 flex flex-col sm:flex-row gap-3">
+      <input type="text" id="adminSearch" oninput="renderTable()"
+        placeholder="Search by student name, ID, bank, or Transaction Ref..."
+        class="flex-1 px-4 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+
+      <select id="statusFilter" onchange="renderTable()"
+        class="px-4 py-2.5 text-sm font-semibold border border-slate-300 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+        <option value="all">All Statuses</option>
+        <option value="Pending">Pending Only</option>
+        <option value="Verified">Verified Only</option>
+        <option value="Rejected">Rejected Only</option>
+      </select>
+    </div>
+
+    <!-- Payments Table -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+              <th class="py-3.5 px-4">Student &amp; Grade</th>
+              <th class="py-3.5 px-4">Month / Purpose</th>
+              <th class="py-3.5 px-4">Bank &amp; Tx Ref</th>
+              <th class="py-3.5 px-4">Amount (ETB)</th>
+              <th class="py-3.5 px-4">Receipt</th>
+              <th class="py-3.5 px-4">Status</th>
+              <th class="py-3.5 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="paymentsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+      <div id="emptyTableState" class="hidden text-center py-14 text-slate-500 text-sm font-medium">
+        No payment receipts found yet.
+      </div>
+    </div>
+  </main>
+
+  <!-- Receipt Lightbox Modal -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold">Bank Receipt Preview</h3>
+          <p id="modalSub" class="text-xs text-slate-300"></p>
+        </div>
+        <button onclick="closeReceiptModal()" class="text-2xl text-slate-400 hover:text-white">&times;</button>
+      </div>
+      <div class="p-4 bg-slate-100 flex justify-center max-h-[65vh] overflow-y-auto">
+        <img id="modalImage" src="" alt="Bank Receipt" class="rounded-xl max-w-full shadow" />
+      </div>
+      <div id="modalActions" class="p-4 bg-white border-t border-slate-200 flex justify-end gap-3"></div>
+    </div>
+  </div>
+
+  <script>
+    function getPayments() {
+      return JSON.parse(localStorage.getItem('school_fee_payments') || '[]');
+    }
+
+    function savePayments(list) {
+      localStorage.setItem('school_fee_payments', JSON.stringify(list));
+      renderTable();
+    }
+
+    function updateStatus(id, newStatus) {
+      const list = getPayments().map(item =>
+        item.id === id ? { ...item, status: newStatus } : item
+      );
+      savePayments(list);
+      closeReceiptModal();
+    }
+
+    function renderTable() {
+      const all = getPayments();
+      const query = document.getElementById('adminSearch').value.toLowerCase().trim();
+      const statusFilter = document.getElementById('statusFilter').value;
+
+      // Update stats
+      document.getElementById('statTotal').textContent = all.length;
+      document.getElementById('statPending').textContent = all.filter(p => p.status === 'Pending').length;
+      const verifiedList = all.filter(p => p.status === 'Verified');
+      document.getElementById('statVerified').textContent = verifiedList.length;
+      const totalVerifiedBirr = verifiedList.reduce((sum, p) => sum + Number(p.amount), 0);
+      document.getElementById('statAmount').textContent = totalVerifiedBirr.toLocaleString() + ' ETB';
+
+      const filtered = all.filter(p => {
+        const matchesSearch =
+          p.studentName.toLowerCase().includes(query) ||
+          p.studentId.toLowerCase().includes(query) ||
+          p.txRef.toLowerCase().includes(query) ||
+          p.bankName.toLowerCase().includes(query);
+        const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
+        return matchesSearch && matchesStatus;
+      });
+
+      const tbody = document.getElementById('paymentsTableBody');
+      const empty = document.getElementById('emptyTableState');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      tbody.innerHTML = filtered.map(p => {
+        const statusBadge = p.status === 'Verified'
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Verified</span>'
+          : p.status === 'Rejected'
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Rejected</span>'
+          : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Pending</span>';
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-900">${p.studentName}</div>
+              <div class="text-xs text-slate-500">${p.studentId} • ${p.grade} • ${p.parentPhone}</div>
+            </td>
+            <td class="py-3.5 px-4 font-medium text-slate-700">${p.paymentMonth}</td>
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-800">${p.bankName}</div>
+              <div class="text-xs font-mono text-indigo-600 font-bold">${p.txRef}</div>
+            </td>
+            <td class="py-3.5 px-4 font-extrabold text-slate-900">${Number(p.amount).toLocaleString()} ETB</td>
+            <td class="py-3.5 px-4">
+              <button onclick="viewReceipt('${p.id}')"
+                class="text-xs font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-lg border border-indigo-200">
+                View Receipt
+              </button>
+            </td>
+            <td class="py-3.5 px-4">${statusBadge}</td>
+            <td class="py-3.5 px-4 text-right space-x-1.5">
+              <button onclick="updateStatus('${p.id}', 'Verified')"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                Verify
+              </button>
+              <button onclick="updateStatus('${p.id}', 'Rejected')"
+                class="bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold px-3 py-1.5 rounded-lg transition">
+                Reject
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function viewReceipt(id) {
+      const item = getPayments().find(p => p.id === id);
+      if (!item) return;
+
+      document.getElementById('modalTitle').textContent = `${item.studentName} (${item.studentId})`;
+      document.getElementById('modalSub').textContent = `${item.bankName} • ${item.amount.toLocaleString()} ETB • Ref: ${item.txRef}`;
+      document.getElementById('modalImage').src = item.receiptImage;
+      document.getElementById('modalActions').innerHTML = `
+        <button onclick="updateStatus('${item.id}', 'Rejected')" class="px-4 py-2 text-xs font-bold rounded-xl bg-rose-100 text-rose-700 hover:bg-rose-200">Reject Receipt</button>
+        <button onclick="updateStatus('${item.id}', 'Verified')" class="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">Verify Payment</button>
+      `;
+      document.getElementById('receiptModal').classList.remove('hidden');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receiptModal').classList.add('hidden');
+    }
+
+    function exportToCSV() {
+      const list = getPayments();
+      if (list.length === 0) return alert('No records to export.');
+
+      const headers = ['Receipt ID', 'Student Name', 'Student ID', 'Grade', 'Phone', 'Month', 'Bank', 'Amount (ETB)', 'Transaction Ref', 'Status', 'Submitted At'];
+      const rows = list.map(p => [
+        p.id, `"${p.studentName}"`, p.studentId, `"${p.grade}"`, p.parentPhone,
+        `"${p.paymentMonth}"`, `"${p.bankName}"`, p.amount, p.txRef, p.status, `"${p.submittedAt}"`
+      ]);
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `school_fee_payments_${new Date().toISOString().slice(0,10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    renderTable();
+  </script>
+</body>
+</html>
